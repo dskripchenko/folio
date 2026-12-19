@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-19
+
 ### Changed
 
 - The editor's toolbar is one row however narrow the window: what does not
