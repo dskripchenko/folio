@@ -2,6 +2,7 @@ import { _electron as electron, expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { checkXml, readZip } from '../zip'
 import { fixture } from './fixture'
 
 const note = [
@@ -61,11 +62,11 @@ test('a note exported as one HTML page and as a Word file: its text, its picture
 
     await run('export-docx', docx)
     await expect.poll(() => readFileSync(docx).length).toBeGreaterThan(1000)
-    expect(execFileSync('unzip', ['-t', docx], { encoding: 'utf8' })).toMatch(/No errors detected/)
-    const parts = execFileSync('unzip', ['-Z1', docx], { encoding: 'utf8' }).split('\n').filter((p) => p.startsWith('word/media/'))
+    const parts = readZip(readFileSync(docx))
     // The picture, and the diagram as one.
-    expect(parts.length).toBeGreaterThanOrEqual(2)
-    const document = execFileSync('unzip', ['-p', docx, 'word/document.xml'], { encoding: 'utf8' })
+    expect([...parts.keys()].filter((p) => p.startsWith('word/media/')).length).toBeGreaterThanOrEqual(2)
+    const document = parts.get('word/document.xml')!.toString('utf8')
+    checkXml(document)
     expect(document).toContain('Heading1')
     expect(document).toContain('<w:b/>')
     expect(document).toContain('<w:tbl>')

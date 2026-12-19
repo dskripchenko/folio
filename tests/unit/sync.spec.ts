@@ -65,7 +65,54 @@ describe('branches', () => {
   })
 })
 
+describe('a checkout git made with CRLF', () => {
+  it('pulls fast-forward when git converts line endings by its global config (Git for Windows does)', async () => {
+    const config = join(dir, 'gitconfig')
+    writeFileSync(config, '[core]\n\tautocrlf = true\n')
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: config }
+    const g = (cwd: string, ...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=Bob', '-c', 'user.email=bob@example.com', ...args], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    const bare = join(dir, 'team.git')
+    g(dir, 'init', '-q', '--bare', '--initial-branch=main', bare)
+    const bob = join(dir, 'bob')
+    g(dir, 'clone', '-q', bare, bob)
+    writeFileSync(join(bob, 'notes.md'), '# Notes\n\nFirst line.\n')
+    g(bob, 'add', '.')
+    g(bob, 'commit', '-qm', 'Start')
+    g(bob, 'push', '-q', 'origin', 'HEAD:main')
+    const team = join(dir, 'team')
+    g(dir, 'clone', '-q', bare, team)
+    expect(readFileSync(join(team, 'notes.md'), 'utf8')).toContain('\r\n')
+    writeFileSync(join(bob, 'notes.md'), '# Notes\n\nFirst line.\n\nBob was here.\n')
+    g(bob, 'commit', '-qam', 'Bob adds a line')
+    g(bob, 'push', '-q', 'origin', 'HEAD:main')
+    expect(await syncRepo(team, systemTransport('git'), me)).toEqual({ result: 'pulled' })
+    expect(readFileSync(join(team, 'notes.md'), 'utf8')).toContain('Bob was here.')
+  })
+})
+
 /** A bare remote, Ann's folder (started in folio) pushed to it, and Bob's clone. */
+describe('an edit saved while a sync fetches', () => {
+  it('stops the pull instead of checking out over it', async () => {
+    const git = systemTransport('git')
+    const { ann, bob } = await twoSides(() => git, (bare) => bare)
+    writeFileSync(join(bob, 'notes.md'), '# Notes\n\nfirst\nsecond (Bob)\nthird\n')
+    await commitFile(bob, join(bob, 'notes.md'), 'Bob edits', bobAuthor)
+    expect(await syncRepo(bob, git, bobAuthor)).toEqual({ result: 'pushed' })
+
+    const mine = '# Notes\n\nfirst\nsecond\nthird\nsaved during the fetch\n'
+    const slow: Transport = {
+      ...git,
+      fetch: async (root, remote) => {
+        await git.fetch(root, remote)
+        writeFileSync(join(ann, 'notes.md'), mine)
+      },
+    }
+    expect((await refusal(syncRepo(ann, slow, me))).code).toBe('dirty')
+    expect(readFileSync(join(ann, 'notes.md'), 'utf8')).toBe(mine)
+  })
+})
+
 async function twoSides(transport: (root: string) => Transport, url: (bare: string) => string) {
   const bare = join(dir, 'remote.git')
   sh(dir, 'init', '--bare', '--initial-branch=main', bare)

@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { authorOf, branchOf, commitFile, historyOf, repoOf, repoStatus, startHistory, statusUnder, textAt, userFromConfig } from '../../src/main/git'
+import { authorOf, branchOf, commitFile, historyOf, repoOf, repoStatus, startHistory, statusRows, statusUnder, textAt, userFromConfig } from '../../src/main/git'
 import { realish } from '../../src/main/paths'
 
 const me = { name: 'Ann', email: 'ann@example.com' }
@@ -64,6 +64,17 @@ describe('git: a history of documents', () => {
     // A removal is committed too.
     await commitFile(dir, join(dir, 'd', 'y.md'), 'Remove y', me)
     expect((await statusUnder(dir, dir)).has(join(dir, 'd', 'y.md'))).toBe(false)
+  })
+
+  it('reads the status without writing the index, which the system git reads too', async () => {
+    const a = join(dir, 'a.md')
+    writeFileSync(a, 'one\n')
+    await startHistory(dir, me, 'Start')
+    // The same text with other stats: isomorphic-git would refresh its entry in .git/index.
+    utimesSync(a, new Date(2001, 0, 1), new Date(2001, 0, 1))
+    const index = readFileSync(join(dir, '.git', 'index'))
+    expect(await statusRows(dir)).toEqual([['a.md', 1, 1, 1]])
+    expect(readFileSync(join(dir, '.git', 'index')).equals(index)).toBe(true)
   })
 
   it('takes the author from the repository, then the user config, then the fallback', () => {

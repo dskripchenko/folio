@@ -10,7 +10,10 @@ test('kanban and calendar files: drawn as a board and a calendar, edited on them
   const board = join(f.folder, 'Release.kanban.md')
   const cal = join(f.folder, 'Duty.calendar.md')
   writeFileSync(board, '# Release\n\n## Backlog\n- Instant payments #payments\n\n## Done {done}\n- Signed webhooks\n')
-  writeFileSync(cal, '# Duty\n\n2026-11-03 10:00-11:00 Release demo\n')
+  // The calendar opens at the month of today: the event is today's, whenever the test runs.
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  writeFileSync(cal, `# Duty\n\n${today} 10:00-11:00 Release demo\n`)
   const app = await electron.launch({ args: ['.', board, cal], env: { ...process.env, FOLIO_DATA: f.data } })
   try {
     const win = await app.firstWindow()

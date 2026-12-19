@@ -7,6 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- A file changed within the second of the last commit, keeping its size, is
+  shown as changed again — in the review, the changes panel and to git
+  itself. Reading the status (isomorphic-git 1.45) rewrote `.git/index`
+  without git's guard for such files, and git then took them for unchanged.
+- Sync takes the remote's commits again, and branches switch, in a checkout
+  whose line endings git converts (Git for Windows' `core.autocrlf`):
+  isomorphic-git 1.45 took its CRLF files for local changes and refused.
+
 ### Security
 
 - Electron 44.13.3 (was 44.9.0): the 44.x line with the fix for the advisory
