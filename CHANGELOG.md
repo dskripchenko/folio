@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Security
+
+- Electron 44.13.3 (was 44.9.0): the 44.x line with the fix for the advisory
+  reported against Electron below 44.9.1.
+
 ## [1.18.0] - 2026-11-14
 
 ### Added
