@@ -7,6 +7,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- The visual editor's toolbar is docked to the top of the page, a band across
+  its width, instead of floating over the text; it stays there as the page
+  scrolls.
+
 ### Fixed
 
 - A file changed within the second of the last commit, keeping its size, is

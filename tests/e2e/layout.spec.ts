@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fixture, viewMode } from './fixture'
 
-test("the window's controls: modes on the rail, the editor's toolbar floating over the page, settings, the collapsed sidebar", async () => {
+test("the window's controls: modes on the rail, the editor's toolbar docked to the top of the page, settings, the collapsed sidebar", async () => {
   const f = fixture()
   const proj = join(f.root, 'handbook')
   mkdirSync(join(proj, 'guides'), { recursive: true })
@@ -29,7 +29,7 @@ test("the window's controls: modes on the rail, the editor's toolbar floating ov
     await expect(rail.getByTestId('mode')).toHaveAttribute('data-mode', 'split')
     await viewMode(win, 'read')
 
-    // Visual: the editor's toolbar in the floating bar, no mode buttons of the editor's own.
+    // Visual: the editor's toolbar in the docked bar, no mode buttons of the editor's own.
     await viewMode(win, 'visual')
     const bar = doc.getByTestId('doc-toolbar')
     await expect(bar.locator('.dsk-wysiwyg-toolbar')).toBeVisible()
@@ -47,6 +47,15 @@ test("the window's controls: modes on the rail, the editor's toolbar floating ov
     const rest = await toolbarY(0)
     expect(rest).toBeGreaterThan(0)
     expect(rest).toBeLessThan(40)
+    // A band across the whole view, flush with its top edge.
+    const band = await win.evaluate(() => {
+      const view = document.querySelector('[data-testid="view"]')!.getBoundingClientRect()
+      const b = document.querySelector('article.doc:not([hidden]) .doc-toolbar')!.getBoundingClientRect()
+      return { top: Math.round(b.top - view.top), left: Math.round(b.left - view.left), width: Math.round(b.width), view: Math.round(view.width) }
+    })
+    expect(band.top).toBe(0)
+    expect(band.left).toBe(0)
+    expect(band.width).toBeGreaterThanOrEqual(band.view - 20)
     expect(await toolbarY(5)).toBe(rest)
     expect(await toolbarY(300)).toBe(rest)
     expect(await toolbarY(-1)).toBe(rest)
