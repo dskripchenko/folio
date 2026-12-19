@@ -36,7 +36,7 @@ The page takes the middle; the controls stay at its edges.
   the sidebar is a narrow rail — Shared and each project as its initials — and
   a click slides that tree out over the page until a document is opened.
 - **Top — the tabs**, nothing else.
-- **The editor's toolbar floats over the page**, at hand however far down
+- **The editor's toolbar is docked to the top of the page**, across its width, at hand however far down
   the text goes; the page itself has no frame. In **Markdown** the text takes the whole
   workspace, edge to edge; **beside the page**, the two halves meet at a line
   and scroll on their own.

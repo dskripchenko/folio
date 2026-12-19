@@ -521,7 +521,7 @@ function render(tab: Tab): void {
       ed.setAttribute('link-base', base)
     }
     ed.setAttribute('mode', tab.mode)
-    ed.setAttribute('min-height', 'calc(100vh - 140px)')
+    ed.setAttribute('min-height', '0')
     // After `[[`: the notes of the document's root.
     ed.linkSuggest = linkSuggester(() => tab.path, folio.wikiNames)
     // Pictures pasted or dropped: into `attachments/` beside the note; a quick note is saved first.

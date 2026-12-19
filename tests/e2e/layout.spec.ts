@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fixture, viewMode } from './fixture'
 
-test("the window's controls: modes on the rail, the editor's toolbar floating over the page, settings, the collapsed sidebar", async () => {
+test("the window's controls: modes on the rail, the editor's toolbar docked to the top of the page, settings, the collapsed sidebar", async () => {
   const f = fixture()
   const proj = join(f.root, 'handbook')
   mkdirSync(join(proj, 'guides'), { recursive: true })
@@ -29,7 +29,7 @@ test("the window's controls: modes on the rail, the editor's toolbar floating ov
     await expect(rail.getByTestId('mode')).toHaveAttribute('data-mode', 'split')
     await viewMode(win, 'read')
 
-    // Visual: the editor's toolbar in the floating bar, no mode buttons of the editor's own.
+    // Visual: the editor's toolbar in the docked bar, no mode buttons of the editor's own.
     await viewMode(win, 'visual')
     const bar = doc.getByTestId('doc-toolbar')
     await expect(bar.locator('.dsk-wysiwyg-toolbar')).toBeVisible()
@@ -47,6 +47,15 @@ test("the window's controls: modes on the rail, the editor's toolbar floating ov
     const rest = await toolbarY(0)
     expect(rest).toBeGreaterThan(0)
     expect(rest).toBeLessThan(40)
+    // A band across the whole view, flush with its top edge.
+    const band = await win.evaluate(() => {
+      const view = document.querySelector('[data-testid="view"]')!.getBoundingClientRect()
+      const b = document.querySelector('article.doc:not([hidden]) .doc-toolbar')!.getBoundingClientRect()
+      return { top: Math.round(b.top - view.top), left: Math.round(b.left - view.left), width: Math.round(b.width), view: Math.round(view.width) }
+    })
+    expect(band.top).toBe(0)
+    expect(band.left).toBe(0)
+    expect(band.width).toBeGreaterThanOrEqual(band.view - 20)
     expect(await toolbarY(5)).toBe(rest)
     expect(await toolbarY(300)).toBe(rest)
     expect(await toolbarY(-1)).toBe(rest)
@@ -211,5 +220,31 @@ test('the page: the whole width, the text at its size, a document zoomed with a 
   } finally {
     await app.close().catch(() => {})
     rmSync(f.root, { recursive: true, force: true })
+  }
+})
+
+test('a short page in the visual editor fills the view exactly: nothing to scroll under the toolbar, a click below the text still lands in it', async () => {
+  const f = fixture()
+  const note = join(f.folder, 'short.md')
+  writeFileSync(note, '# Short\n\nOne line.\n')
+  const app = await electron.launch({ args: ['.', note], env: { ...process.env, FOLIO_DATA: f.data } })
+  try {
+    const win = await app.firstWindow()
+    const doc = win.locator('article.doc:not([hidden])')
+    await expect(doc.locator('dsk-markdown h1')).toHaveText('Short')
+    await viewMode(win, 'visual')
+    await expect(doc.locator('.doc-toolbar .dsk-wysiwyg-toolbar')).toBeVisible()
+    const view = win.getByTestId('view')
+    const overflow = () => view.evaluate((v) => v.scrollHeight - v.clientHeight)
+    await expect.poll(overflow).toBeLessThanOrEqual(0)
+    // Below the text is still the page: a click there puts the caret in it.
+    const box = (await view.boundingBox())!
+    await win.mouse.click(box.x + box.width / 2, box.y + box.height - 120)
+    await win.keyboard.press('End')
+    await win.keyboard.type('end')
+    await expect(doc.locator('.dsk-wysiwyg__content')).toContainText('end')
+    expect(await overflow()).toBeLessThanOrEqual(0)
+  } finally {
+    await app.close()
   }
 })

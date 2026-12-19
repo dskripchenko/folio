@@ -148,7 +148,7 @@ body.sidebar-collapsed .rail-left { display: flex; }
 .content.two-views > .view-beside { flex: var(--side-grow, 1) 1 0; border-left: 1px solid var(--line); }
 .split { flex: none; width: 6px; margin: 0 -3px; z-index: 2; cursor: col-resize; }
 .split:hover, .split.dragging { background: color-mix(in srgb, var(--accent) 35%, transparent); }
-.content.two-views .view .doc { padding-left: 28px; padding-right: 28px; }
+.content.two-views .view .doc { padding-left: var(--doc-pad-x); padding-right: var(--doc-pad-x); }
 
 .history { width: 300px; flex: none; overflow: auto; border-left: 1px solid var(--line); background: var(--tab); font-size: 13px; }
 .history[hidden] { display: none; }
@@ -254,13 +254,20 @@ dialog.clone button.primary { border-color: var(--accent); background: var(--acc
 .zoom-badge { position: absolute; z-index: 6; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--fg); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14); cursor: pointer; }
 .zoom-badge[hidden] { display: none; }
 
-/* Editing: the page is the editor — no frame of its own; its toolbar floats above the text,
-   staying at hand however far down the page goes. */
-/* Where it rests and where it sticks are the same place: the top of the page, its inset its own
-   padding — so it does not move when the page starts to scroll. */
-.doc-toolbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; margin: -24px 0 16px; padding-top: 12px; pointer-events: none; }
+/* Editing: the page is the editor — no frame of its own; its toolbar is a band docked to the top of
+   the view, across its whole width, staying there however far down the page goes. */
+/* Where it rests and where it sticks are the same place: the top of the view (the page's own top
+   padding taken back) — so it does not move when the page starts to scroll. */
+.doc { --doc-pad-x: 48px; }
+.content.two-views .view .doc { --doc-pad-x: 28px; }
+.doc-toolbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: flex-start; margin: -24px calc(-1 * var(--doc-pad-x)) 16px; padding: 6px var(--doc-pad-x); border-bottom: 1px solid var(--line); background: var(--tab); }
 .doc-toolbar:empty { display: none; }
-.doc-toolbar > .dsk-wysiwyg-toolbar { pointer-events: auto; max-width: 100%; border-radius: 10px; --dsk-wysiwyg-toolbar-bg: var(--raised); --dsk-wysiwyg-border: var(--line); background: var(--raised); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); }
+/* A short page fills the view exactly — no scroll to slide the text under the band; a long one scrolls. */
+.doc:has(> .doc-toolbar) { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
+.doc:has(> .doc-toolbar) > .doc-toolbar { flex: none; }
+.doc:has(> .doc-toolbar) :is(dsk-markdown-editor, dsk-markdown-editor > .dsk-root, .dsk-md, .dsk-md__visual, .dsk-wysiwyg) { flex: 1 0 auto; display: flex; flex-direction: column; }
+.doc:has(> .doc-toolbar) .dsk-wysiwyg__content { flex: 1 0 auto; }
+.doc-toolbar > .dsk-wysiwyg-toolbar { max-width: 100%; --dsk-wysiwyg-toolbar-bg: transparent; --dsk-wysiwyg-border: transparent; background: transparent; border: 0; box-shadow: none; padding: 0; }
 .doc .dsk-wysiwyg { --dsk-wysiwyg-border: transparent; --dsk-wysiwyg-border-focus: transparent; --dsk-wysiwyg-bg: transparent; --dsk-wysiwyg-padding: 0; resize: none; box-shadow: none; }
 /* The editor's "full screen": not the editor's own fixed layer — its toolbar lives in the pane and its
    background is the page's — but the window given to the document: everything else steps aside. */
