@@ -348,7 +348,9 @@ type Row = [string, number, number, number]
  * differ only by line endings (`stored`).
  */
 export async function statusRows(root: string, filepaths?: string[]): Promise<Row[]> {
-  const rows = (await git.statusMatrix({ fs, dir: root, filepaths })) as Row[]
+  // A read only: isomorphic-git's stat refresh rewrites .git/index without git's racy-entry smudging, and the
+  // system git then takes a same-second, same-size edit for clean (the review, the changes panel, git itself).
+  const rows = (await git.statusMatrix({ fs, dir: root, filepaths, refresh: false })) as Row[]
   let indexTime = Infinity
   try {
     indexTime = Math.floor(fs.statSync(join(root, '.git', 'index')).mtimeMs / 1000)

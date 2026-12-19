@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { afterAll, describe, expect, it } from 'vitest'
 import { buildDocx, type DocxModel } from '../../src/main/docx'
+import { checkXml, readZip } from '../zip'
 
 const dir = mkdtempSync(join(tmpdir(), 'folio-docx-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
@@ -54,20 +55,19 @@ describe('a Word document', () => {
   writeFileSync(file, buildDocx(model))
 
   it('a sound ZIP with well-formed XML', () => {
-    expect(execFileSync('unzip', ['-t', file], { encoding: 'utf8' })).toMatch(/No errors detected/)
-    const list = execFileSync('unzip', ['-Z1', file], { encoding: 'utf8' }).split('\n')
-    expect(list).toEqual(expect.arrayContaining(['[Content_Types].xml', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/media/image1.png']))
+    const parts = readZip(readFileSync(file))
+    expect([...parts.keys()]).toEqual(expect.arrayContaining(['[Content_Types].xml', 'word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/media/image1.png']))
     for (const part of ['word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', '[Content_Types].xml']) {
-      // unzip reads [ ] as a pattern (and escapes differ by system): matched by a pattern of its own.
-      const xml = execFileSync('unzip', ['-p', file, part.replace(/^\[Content_Types\]/, '*Content_Types*')])
-      // Parsed by xmllint when it is there.
+      const xml = parts.get(part)!
+      checkXml(xml.toString('utf8'))
+      // Parsed by xmllint too when it is there.
       try {
         execFileSync('xmllint', ['--noout', '-'], { input: xml })
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
       }
     }
-    const document = execFileSync('unzip', ['-p', file, 'word/document.xml'], { encoding: 'utf8' })
+    const document = parts.get('word/document.xml')!.toString('utf8')
     // A picture wider than the page: scaled to its text width.
     expect(document).toMatch(/<wp:extent cx="6120000" cy="3060000"\/>/)
   })
