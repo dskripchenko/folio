@@ -157,6 +157,9 @@ async function syncBranch(root: string, transport: Transport, author: Author): P
   const theirsRef = `refs/remotes/${remote.name}/${branch}`
   const theirs = await git.resolveRef({ fs, dir: root, ref: theirsRef })
   if (counts.ahead === 0) {
+    // Again after the fetch: the checkout below may be forced, and an edit saved while the network was busy must refuse it.
+    const late = await changedFiles(root)
+    if (late.length > 0) throw new GitError('dirty', late)
     await git.writeRef({ fs, dir: root, ref: `refs/heads/${branch}`, value: theirs, force: true })
     await checkoutUnchanged(root, branch)
     return { result: 'pulled' }

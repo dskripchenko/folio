@@ -92,6 +92,27 @@ describe('a checkout git made with CRLF', () => {
 })
 
 /** A bare remote, Ann's folder (started in folio) pushed to it, and Bob's clone. */
+describe('an edit saved while a sync fetches', () => {
+  it('stops the pull instead of checking out over it', async () => {
+    const git = systemTransport('git')
+    const { ann, bob } = await twoSides(() => git, (bare) => bare)
+    writeFileSync(join(bob, 'notes.md'), '# Notes\n\nfirst\nsecond (Bob)\nthird\n')
+    await commitFile(bob, join(bob, 'notes.md'), 'Bob edits', bobAuthor)
+    expect(await syncRepo(bob, git, bobAuthor)).toEqual({ result: 'pushed' })
+
+    const mine = '# Notes\n\nfirst\nsecond\nthird\nsaved during the fetch\n'
+    const slow: Transport = {
+      ...git,
+      fetch: async (root, remote) => {
+        await git.fetch(root, remote)
+        writeFileSync(join(ann, 'notes.md'), mine)
+      },
+    }
+    expect((await refusal(syncRepo(ann, slow, me))).code).toBe('dirty')
+    expect(readFileSync(join(ann, 'notes.md'), 'utf8')).toBe(mine)
+  })
+})
+
 async function twoSides(transport: (root: string) => Transport, url: (bare: string) => string) {
   const bare = join(dir, 'remote.git')
   sh(dir, 'init', '--bare', '--initial-branch=main', bare)
