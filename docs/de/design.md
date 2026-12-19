@@ -39,7 +39,8 @@ Die Mitte gehört der Seite; die Bedienung liegt an ihren Rändern.
   Klick fährt dessen Baum über der Seite aus, bis ein Dokument geöffnet ist.
 - **Oben — die Tabs**, sonst nichts.
 - **Die Toolbar des Editors sitzt fest am oberen Rand der Seite**, über die ganze Breite, und bleibt zur Hand, wie
-  weit der Text auch nach unten geht; die Seite selbst hat keinen Rahmen. Im Modus **Markdown** nimmt der Text
+  weit der Text auch nach unten geht, in einer Zeile (was nicht passt, scrollt zur Seite, auch mit dem Mausrad); der Text
+  scrollt darunter, seine Bildlaufleiste beginnt unter der Toolbar; die Seite selbst hat keinen Rahmen. Im Modus **Markdown** nimmt der Text
   den ganzen Arbeitsbereich ein, von Rand zu Rand; **neben der Seite** treffen
   sich die zwei Hälften an einer Linie und scrollen jede für sich.
 - **Rechts — die Leiste.** Ein Knopf zeigt, wie das Dokument gezeigt wird,

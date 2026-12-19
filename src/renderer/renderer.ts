@@ -507,12 +507,25 @@ function render(tab: Tab): void {
       })
   } else {
     const base = tab.doc?.base
-    // The editor's toolbar floats over the page, at hand however far down the text goes; the modes are the rail's.
+    // The editor's toolbar is docked above the page, at hand however far down the text goes; the modes are the rail's.
     const bar = document.createElement('div')
     bar.className = 'doc-toolbar'
     bar.id = `doc-toolbar-${tab.id}`
     bar.dataset.testid = 'doc-toolbar'
-    tab.pane.append(bar)
+    // One row: what does not fit is scrolled to, the wheel too.
+    bar.addEventListener(
+      'wheel',
+      (e) => {
+        const row = bar.firstElementChild
+        if (!row || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return
+        row.scrollLeft += e.deltaY
+        e.preventDefault()
+      },
+      { passive: false },
+    )
+    const page = document.createElement('div')
+    page.className = 'doc-scroll'
+    tab.pane.append(bar, page)
     const ed = document.createElement('dsk-markdown-editor') as HTMLElement & { value: string; mode: string; linkSuggest: unknown; saveImage: unknown }
     ed.setAttribute('toolbar-target', `#${bar.id}`)
     ed.setAttribute('mode-switch', 'false')
@@ -552,7 +565,7 @@ function render(tab: Tab): void {
       edited(tab)
       syncRail()
     })
-    tab.pane.append(ed)
+    page.append(ed)
   }
 }
 
@@ -1529,7 +1542,7 @@ function activate(tab: Tab | null): void {
   // A tab of a folded group: the group opens.
   if (tab) grouped.unfold(tab)
   const wasShown = tab !== null && (tab === mainTab || tab === beside)
-  if (tab !== beside && mainTab && mainTab !== tab) mainTab.scroll = viewEl.scrollTop
+  if (tab !== beside && mainTab && mainTab !== tab) mainTab.scroll = scrollerOf(mainTab).scrollTop
   if (tab !== beside) mainTab = tab
   active = tab
   for (const other of tabs) {
@@ -1559,7 +1572,8 @@ function activate(tab: Tab | null): void {
 
 /** The view a tab is drawn in. */
 function scrollerOf(tab: Tab): HTMLElement {
-  return tab === beside ? besideEl : viewEl
+  // A page with the editor's toolbar scrolls below it, in a box of its own: the scrollbar starts under the bar.
+  return tab.pane.querySelector<HTMLElement>(':scope > .doc-scroll') ?? (tab === beside ? besideEl : viewEl)
 }
 
 /** A tab beside the main view; the main view keeps (or takes) another tab. */
@@ -1569,7 +1583,7 @@ function openBeside(tab: Tab): void {
   const left = tab === mainTab ? (tabs.filter((x) => x !== tab && x !== beside).at(-1) ?? null) : mainTab
   if (!left) return
   if (beside) backToMain(beside)
-  tab.scroll = tab === mainTab ? viewEl.scrollTop : tab.scroll
+  tab.scroll = tab === mainTab ? scrollerOf(tab).scrollTop : tab.scroll
   beside = tab
   besideEl.append(tab.pane)
   besideEl.hidden = false
@@ -1580,13 +1594,13 @@ function openBeside(tab: Tab): void {
     activate(left)
   }
   activate(tab)
-  requestAnimationFrame(() => (besideEl.scrollTop = tab.scroll))
+  requestAnimationFrame(() => (scrollerOf(tab).scrollTop = tab.scroll))
 }
 
 /** The document beside goes back among the main view's tabs. */
 function backToMain(tab: Tab): void {
   if (tab !== beside) return
-  tab.scroll = besideEl.scrollTop
+  tab.scroll = scrollerOf(tab).scrollTop
   beside = null
   viewEl.append(tab.pane)
   besideEl.hidden = true
@@ -2009,7 +2023,7 @@ function remove(tab: Tab): void {
   const i = tabs.indexOf(tab)
   if (i < 0) return
   if (tab.path) {
-    const scroll = tab === mainTab ? viewEl.scrollTop : tab === beside ? besideEl.scrollTop : tab.scroll
+    const scroll = tab === mainTab || tab === beside ? scrollerOf(tab).scrollTop : tab.scroll
     closedTabs.unshift({ path: tab.path, index: i, view: tab.view, mode: tab.mode, scroll, color: tab.color })
     closedTabs.splice(30)
   }
@@ -2055,13 +2069,17 @@ function toggleEdit(tab: Tab | null): void {
 function toggleEditTo(tab: Tab, view: 'read' | 'edit'): void {
   if (tab.review) return
   if ((tab.error && !tab.buffer && tab.saved !== null) || !canEdit(formatOf(tab)) || tab.doc?.readOnly) return
-  const scroller = scrollerOf(tab)
-  const ratio = scroller.scrollHeight > 0 ? scroller.scrollTop / scroller.scrollHeight : 0
+  const before = scrollerOf(tab)
+  const ratio = before.scrollHeight > 0 ? before.scrollTop / before.scrollHeight : 0
   tab.version = null
   tab.view = view
   render(tab)
   showBanners()
-  requestAnimationFrame(() => (scroller.scrollTop = ratio * scroller.scrollHeight))
+  // The other view may scroll in another box.
+  requestAnimationFrame(() => {
+    const scroller = scrollerOf(tab)
+    scroller.scrollTop = ratio * scroller.scrollHeight
+  })
 }
 
 // Zoom when read ---------------------------------------------------------------------
@@ -2499,8 +2517,9 @@ document.body.append(preview.el)
 preview.attach(viewEl)
 preview.attach(besideEl)
 // The view scrolled: a preview shown no longer sits by its link.
-viewEl.addEventListener('scroll', () => preview.hideShown(), { passive: true })
-besideEl.addEventListener('scroll', () => preview.hideShown(), { passive: true })
+// Scroll events do not bubble: captured, they come from a page's own scrolling box too.
+viewEl.addEventListener('scroll', () => preview.hideShown(), { passive: true, capture: true })
+besideEl.addEventListener('scroll', () => preview.hideShown(), { passive: true, capture: true })
 
 // A click or focus in a view puts its document in use.
 for (const [el, which] of [[viewEl, () => mainTab], [besideEl, () => beside]] as const) {

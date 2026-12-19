@@ -21,7 +21,7 @@ export interface Stash {
   time: number
 }
 
-function run(bin: string, root: string, args: string[]): Promise<string> {
+function runOnce(bin: string, root: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       bin,
@@ -30,6 +30,23 @@ function run(bin: string, root: string, args: string[]): Promise<string> {
       (error, stdout, stderr) => (error ? reject(new GitError('failed', [`${stderr}`.trim() || error.message])) : resolve(stdout)),
     )
   })
+}
+
+/**
+ * Git refused for a moment: another process held a lock, or a reference was being written (isomorphic-git
+ * writes one in place, so git may read it half-written). Nothing was done, so asking again is safe.
+ */
+export const isBusyRefusal = (detail: string): boolean => /index\.lock|Unable to create '[^']*\.lock'|cannot lock ref|appears to be broken/i.test(detail)
+
+async function run(bin: string, root: string, args: string[]): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await runOnce(bin, root, args)
+    } catch (e) {
+      if (attempt >= 3 || !(e instanceof GitError) || !isBusyRefusal(e.detail.join(' '))) throw e
+      await new Promise((r) => setTimeout(r, 100 * (attempt + 1)))
+    }
+  }
 }
 
 function needGit(bin: string | null): string {

@@ -37,7 +37,8 @@ The page takes the middle; the controls stay at its edges.
   a click slides that tree out over the page until a document is opened.
 - **Top — the tabs**, nothing else.
 - **The editor's toolbar is docked to the top of the page**, across its width, at hand however far down
-  the text goes; the page itself has no frame. In **Markdown** the text takes the whole
+  the text goes, in one row (what does not fit scrolls sideways, the wheel too), and the text scrolls
+  below it, its scrollbar starting under the toolbar; the page itself has no frame. In **Markdown** the text takes the whole
   workspace, edge to edge; **beside the page**, the two halves meet at a line
   and scroll on their own.
 - **Right — the rail.** One button shows how the document is shown and goes

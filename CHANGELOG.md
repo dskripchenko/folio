@@ -7,6 +7,24 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-19
+
+### Changed
+
+- The editor's toolbar is one row however narrow the window: what does not
+  fit scrolls sideways, the wheel too (it wrapped onto two or three rows).
+  The text scrolls in a box below the toolbar, so its scrollbar starts under
+  it instead of running along the toolbar's side.
+
+### Fixed
+
+- Claude Code's local settings (`.claude/settings.local.json`) are replaced
+  whole when folio connects or disconnects it: the tool reading them at that
+  moment no longer meets a half-written file.
+- Stash and revert ask git again, a few times, when another process holds a
+  lock or a reference is being written (git said "index.lock" or "your current
+  branch appears to be broken"); nothing had been done, so asking is safe.
+
 ## [1.19.0] - 2026-12-19
 
 ### Changed
