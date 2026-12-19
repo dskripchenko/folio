@@ -37,8 +37,9 @@ test("the window's controls: modes on the rail, the editor's toolbar docked to t
     await expect(doc.locator('.dsk-md__modes')).toHaveCount(0)
     await expect(rail.getByTestId('mode')).toHaveAttribute('data-mode', 'visual')
     // The toolbar stays where it is as the page scrolls: at rest, a little down, far down.
+    const page = doc.locator('.doc-scroll')
     const toolbarY = async (scroll: number) => {
-      await win.getByTestId('view').evaluate((v, y) => (v.scrollTop = y === -1 ? v.scrollHeight : y), scroll)
+      await page.evaluate((v, y) => (v.scrollTop = y === -1 ? v.scrollHeight : y), scroll)
       await win.waitForTimeout(50)
       const box = await bar.locator('.dsk-wysiwyg-toolbar').boundingBox()
       const view = await win.getByTestId('view').boundingBox()
@@ -59,8 +60,17 @@ test("the window's controls: modes on the rail, the editor's toolbar docked to t
     expect(await toolbarY(5)).toBe(rest)
     expect(await toolbarY(300)).toBe(rest)
     expect(await toolbarY(-1)).toBe(rest)
+    // The text scrolls in a box below the band, so the scrollbar starts under it; the view itself stays put.
+    const boxes = await win.evaluate(() => {
+      const view = document.querySelector('[data-testid="view"]')!
+      const b = document.querySelector('article.doc:not([hidden]) .doc-toolbar')!.getBoundingClientRect()
+      const p = document.querySelector('article.doc:not([hidden]) .doc-scroll')!
+      return { viewOverflow: view.scrollHeight - view.clientHeight, pageTop: Math.round(p.getBoundingClientRect().top - b.bottom), scrolls: p.scrollHeight > p.clientHeight }
+    })
+    expect(boxes.viewOverflow).toBeLessThanOrEqual(0)
+    expect(boxes.pageTop).toBeGreaterThanOrEqual(0)
+    expect(boxes.scrolls).toBe(true)
     // Full screen: the window is the document's — the rest steps aside, the toolbar stays, the text under it.
-    await win.getByTestId('view').evaluate((v) => (v.scrollTop = 0))
     const fsButton = bar.locator('.dsk-wysiwyg-toolbar__btn').last()
     await fsButton.click()
     await expect(doc.locator('.dsk-wysiwyg--fullscreen')).toHaveCount(1)
@@ -235,7 +245,8 @@ test('a short page in the visual editor fills the view exactly: nothing to scrol
     await viewMode(win, 'visual')
     await expect(doc.locator('.doc-toolbar .dsk-wysiwyg-toolbar')).toBeVisible()
     const view = win.getByTestId('view')
-    const overflow = () => view.evaluate((v) => v.scrollHeight - v.clientHeight)
+    const page = doc.locator('.doc-scroll')
+    const overflow = () => page.evaluate((v) => v.scrollHeight - v.clientHeight)
     await expect.poll(overflow).toBeLessThanOrEqual(0)
     // Below the text is still the page: a click there puts the caret in it.
     const box = (await view.boundingBox())!
@@ -244,6 +255,45 @@ test('a short page in the visual editor fills the view exactly: nothing to scrol
     await win.keyboard.type('end')
     await expect(doc.locator('.dsk-wysiwyg__content')).toContainText('end')
     expect(await overflow()).toBeLessThanOrEqual(0)
+  } finally {
+    await app.close()
+  }
+})
+
+test('the toolbar is one row however narrow the window; a scrolled page keeps its place across tabs', async () => {
+  const f = fixture()
+  const long = join(f.folder, 'long.md')
+  const other = join(f.folder, 'second.md')
+  writeFileSync(long, '# Long\n\n' + 'Text. '.repeat(900) + '\n')
+  writeFileSync(other, '# Second\n')
+  const app = await electron.launch({ args: ['.', long, other], env: { ...process.env, FOLIO_DATA: f.data } })
+  try {
+    const win = await app.firstWindow()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(760, 640))
+    const tabs = win.locator('.tabs [role="tab"]')
+    await expect(tabs).toHaveCount(2)
+    await tabs.first().click()
+    const doc = win.locator('article.doc:not([hidden])')
+    await expect(doc.locator('dsk-markdown h1')).toHaveText('Long')
+    await viewMode(win, 'visual')
+    const row = doc.locator('.doc-toolbar .dsk-wysiwyg-toolbar')
+    await expect(row).toBeVisible()
+    // One row: the band is no taller than a button and its margins; what does not fit scrolls sideways, the wheel too.
+    const band = await doc.locator('.doc-toolbar').boundingBox()
+    expect(band!.height).toBeLessThan(52)
+    const overflowing = await row.evaluate((r) => r.scrollWidth > r.clientWidth)
+    expect(overflowing).toBe(true)
+    await row.hover()
+    await win.mouse.wheel(0, 120)
+    await expect.poll(() => row.evaluate((r) => r.scrollLeft)).toBeGreaterThan(0)
+    // The page scrolled, another tab, back: where it was left.
+    const page = doc.locator('.doc-scroll')
+    await page.evaluate((v) => (v.scrollTop = 300))
+    await tabs.nth(1).click()
+    await expect(win.locator('article.doc:not([hidden]) dsk-markdown h1')).toHaveText('Second')
+    await tabs.first().click()
+    await expect(win.locator('article.doc:not([hidden]) .dsk-wysiwyg__content h1')).toHaveText('Long')
+    await expect.poll(() => win.locator('article.doc:not([hidden]) .doc-scroll').evaluate((v) => v.scrollTop)).toBe(300)
   } finally {
     await app.close()
   }
