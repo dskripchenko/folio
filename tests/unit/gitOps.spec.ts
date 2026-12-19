@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import git from 'isomorphic-git'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { amendLast, createTag, deleteBranch, deleteTag, lastMessage, renameBranch, revertCommit, stashApply, stashDrop, stashList, stashPush, tagsOf } from '../../src/main/gitOps'
+import { amendLast, createTag, deleteBranch, deleteTag, isBusyRefusal, lastMessage, renameBranch, revertCommit, stashApply, stashDrop, stashList, stashPush, tagsOf } from '../../src/main/gitOps'
 import { branchOf, createBranch } from '../../src/main/git'
 
 const author = { name: 'Test', email: 'test@example.com' }
@@ -68,6 +68,31 @@ describe('commits', () => {
     expect((await git.log({ fs, dir }))[0]!.commit.message).toMatch(/^Revert "second"/)
     writeFileSync(join(dir, 'a.txt'), 'dirty\n')
     await expect(revertCommit(bin, dir, second, author)).rejects.toMatchObject({ code: 'dirty' })
+  })
+})
+
+describe('git refusing for a moment', () => {
+  it('a lock held while the command asks again: done once it is let go', async () => {
+    const second = await commit('a.txt', 'two\n', 'second')
+    const lock = join(dir, '.git', 'index.lock')
+    writeFileSync(lock, '')
+    setTimeout(() => rmSync(lock, { force: true }), 150)
+    await revertCommit(bin, dir, second, author)
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('one\n')
+  })
+
+  it('a lock that stays: the failure, in git’s own words', async () => {
+    const second = await commit('a.txt', 'two\n', 'second')
+    writeFileSync(join(dir, '.git', 'index.lock'), '')
+    await expect(revertCommit(bin, dir, second, author)).rejects.toMatchObject({ code: 'failed' })
+    expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('two\n')
+  })
+
+  it('what is a refusal for a moment, and what is not', () => {
+    expect(isBusyRefusal("fatal: Unable to create '/r/.git/index.lock': File exists.")).toBe(true)
+    expect(isBusyRefusal('fatal: your current branch appears to be broken')).toBe(true)
+    expect(isBusyRefusal('error: could not revert abc... conflict')).toBe(false)
+    expect(isBusyRefusal('fatal: not a git repository')).toBe(false)
   })
 })
 

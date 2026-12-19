@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { AgentEdit } from '../../common/review'
-import { writeFileWhileBusy } from '../busy'
+import { writeFileAtomic, writeFileWhileBusy } from '../busy'
 import { compactEdits, EDITS_MARK, JOURNAL, readEdits } from '@dskripchenko/shell-integration'
 
 /**
@@ -123,7 +123,7 @@ export function readSettings(repo: string): Settings | null {
 }
 
 export function writeSettings(repo: string, settings: Settings): void {
-  writeFileWhileBusy(settingsFile(repo), JSON.stringify(settings, null, 2) + '\n')
+  writeFileAtomic(settingsFile(repo), JSON.stringify(settings, null, 2) + '\n')
 }
 
 

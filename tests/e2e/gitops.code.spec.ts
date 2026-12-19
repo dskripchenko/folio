@@ -11,6 +11,14 @@ test('git beyond committing: put aside and taken back, the last commit amended, 
   writeFileSync(join(proj, 'package.json'), '{ "name": "app" }\n')
   writeFileSync(join(proj, 'a.txt'), 'one\n')
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...args], { cwd: proj, encoding: 'utf8' })
+  // A reference the app is writing is read half-written for an instant (isomorphic-git writes it in place): asked again.
+  const asked = <T>(read: () => T) => (): T | undefined => {
+    try {
+      return read()
+    } catch {
+      return undefined
+    }
+  }
   git('init', '-q', '--initial-branch=main')
   // Line breaks as written, whatever the machine's git does (Git for Windows checks out CRLF).
   git('config', 'core.autocrlf', 'false')
@@ -53,7 +61,7 @@ test('git beyond committing: put aside and taken back, the last commit amended, 
     await expect(panel.getByTestId('changes-message')).toHaveValue('second')
     await panel.getByTestId('changes-message').fill('second, with three')
     await panel.getByTestId('changes-commit').click()
-    await expect.poll(() => git('log', '--format=%s').trim().split('\n')).toEqual(['second, with three', 'start'])
+    await expect.poll(asked(() => git('log', '--format=%s').trim().split('\n'))).toEqual(['second, with three', 'start'])
 
     // The history: a tag on the last commit, then that commit undone by a new one.
     await win.keyboard.press('Control+Shift+G')
@@ -88,7 +96,7 @@ test('git beyond committing: put aside and taken back, the last commit amended, 
     await expect(history.getByTestId('branch')).toHaveText('main')
     await history.getByTestId('branch').click()
     await history.locator('[data-testid="branch-row"][data-branch="feature/x"]').getByTestId('branch-delete').click()
-    await expect.poll(() => git('branch', '--format=%(refname:short)').trim()).toBe('main')
+    await expect.poll(asked(() => git('branch', '--format=%(refname:short)').trim())).toBe('main')
   } finally {
     await app.close().catch(() => {})
     rmSync(f.root, { recursive: true, force: true })

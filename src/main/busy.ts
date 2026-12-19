@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 /**
@@ -34,4 +34,29 @@ export function renameWhileBusy(from: string, to: string): void {
 export function writeFileWhileBusy(path: string, data: string | Uint8Array): void {
   mkdirSync(dirname(path), { recursive: true })
   whileBusy(() => writeFileSync(path, data))
+}
+
+/**
+ * A file replaced whole: another program reading it meanwhile (a tool's own settings) sees the old one or
+ * the new, never a half. A link is followed and the file keeps its permissions.
+ */
+export function writeFileAtomic(path: string, data: string | Uint8Array): void {
+  mkdirSync(dirname(path), { recursive: true })
+  let target = path
+  let mode: number | undefined
+  try {
+    target = realpathSync(path)
+    mode = statSync(target).mode & 0o777
+  } catch {
+    // A new file.
+  }
+  const tmp = `${target}.${process.pid}.tmp`
+  try {
+    writeFileSync(tmp, data)
+    if (mode !== undefined) chmodSync(tmp, mode)
+    renameWhileBusy(tmp, target)
+  } catch (e) {
+    rmSync(tmp, { force: true })
+    throw e
+  }
 }
