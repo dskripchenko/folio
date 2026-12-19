@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import { join } from 'node:path'
 import git from 'isomorphic-git'
 import http from 'isomorphic-git/http/node'
-import { aheadBehind, branchOf, changedFiles, GitError, mergeHead, remoteOf, setUpstream, startMerge, type Author } from './git'
+import { aheadBehind, branchOf, changedFiles, checkoutUnchanged, GitError, mergeHead, remoteOf, setUpstream, startMerge, type Author } from './git'
 
 /**
  * Synchronising with a remote (ADR-001, stage 4b). The network goes through
@@ -158,7 +158,7 @@ async function syncBranch(root: string, transport: Transport, author: Author): P
   const theirs = await git.resolveRef({ fs, dir: root, ref: theirsRef })
   if (counts.ahead === 0) {
     await git.writeRef({ fs, dir: root, ref: `refs/heads/${branch}`, value: theirs, force: true })
-    await git.checkout({ fs, dir: root, ref: branch })
+    await checkoutUnchanged(root, branch)
     return { result: 'pulled' }
   }
   const message = `Merge ${remote.name}/${branch} into ${branch}`

@@ -475,13 +475,34 @@ export async function createBranch(root: string, name: string): Promise<void> {
   }
 }
 
+/**
+ * A checkout once changedFiles found nothing to lose. isomorphic-git (1.45)
+ * re-reads a file whose stat nanoseconds differ from the index's and does not
+ * know git's system-wide core.autocrlf (Git for Windows sets it), so a CRLF
+ * checkout looks changed and is refused. Refused for tracked files only, those
+ * are false alarms: checked out again by force. An untracked file in the way
+ * still refuses.
+ */
+export async function checkoutUnchanged(root: string, ref: string): Promise<void> {
+  try {
+    await git.checkout({ fs, dir: root, ref })
+  } catch (e) {
+    const err = e as { code?: string; data?: { filepaths?: string[] } }
+    const paths = err.data?.filepaths ?? []
+    if (err.code !== 'CheckoutConflictError' || paths.length === 0) throw e
+    const tracked = new Set(await git.listFiles({ fs, dir: root }))
+    if (!paths.every((p) => tracked.has(p))) throw e
+    await git.checkout({ fs, dir: root, ref, force: true })
+  }
+}
+
 /** Move to another branch; refused while files have changes a move would overwrite. */
 export async function switchBranch(root: string, name: string): Promise<void> {
   if (mergeHead(root)) throw new GitError('merging')
   const changed = await changedFiles(root)
   if (changed.length > 0) throw new GitError('dirty', changed)
   try {
-    await git.checkout({ fs, dir: root, ref: name })
+    await checkoutUnchanged(root, name)
   } catch (e) {
     // An untracked file in the way of one the branch has.
     const data = (e as { data?: { filepaths?: string[] } }).data
