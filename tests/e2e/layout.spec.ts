@@ -222,3 +222,29 @@ test('the page: the whole width, the text at its size, a document zoomed with a 
     rmSync(f.root, { recursive: true, force: true })
   }
 })
+
+test('a short page in the visual editor fills the view exactly: nothing to scroll under the toolbar, a click below the text still lands in it', async () => {
+  const f = fixture()
+  const note = join(f.folder, 'short.md')
+  writeFileSync(note, '# Short\n\nOne line.\n')
+  const app = await electron.launch({ args: ['.', note], env: { ...process.env, FOLIO_DATA: f.data } })
+  try {
+    const win = await app.firstWindow()
+    const doc = win.locator('article.doc:not([hidden])')
+    await expect(doc.locator('dsk-markdown h1')).toHaveText('Short')
+    await viewMode(win, 'visual')
+    await expect(doc.locator('.doc-toolbar .dsk-wysiwyg-toolbar')).toBeVisible()
+    const view = win.getByTestId('view')
+    const overflow = () => view.evaluate((v) => v.scrollHeight - v.clientHeight)
+    await expect.poll(overflow).toBeLessThanOrEqual(0)
+    // Below the text is still the page: a click there puts the caret in it.
+    const box = (await view.boundingBox())!
+    await win.mouse.click(box.x + box.width / 2, box.y + box.height - 120)
+    await win.keyboard.press('End')
+    await win.keyboard.type('end')
+    await expect(doc.locator('.dsk-wysiwyg__content')).toContainText('end')
+    expect(await overflow()).toBeLessThanOrEqual(0)
+  } finally {
+    await app.close()
+  }
+})
