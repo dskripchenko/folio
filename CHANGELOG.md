@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-19
+
 ### Changed
 
 - The visual editor's toolbar is docked to the top of the page, a band across
